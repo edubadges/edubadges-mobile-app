@@ -404,12 +404,6 @@ abstract class AppLocalizations {
   /// **'Institution'**
   String get institution;
 
-  /// Label for the eduID identifier field
-  ///
-  /// In en, this message translates to:
-  /// **'#eduid'**
-  String get eduid;
-
   /// Label showing when the user became a member
   ///
   /// In en, this message translates to:

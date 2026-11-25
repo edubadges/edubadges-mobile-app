@@ -108,4 +108,16 @@ void main() {
       semantics.dispose();
     });
   }
+
+  // SURF-690: the API has no eduID, so the row showed the profile's
+  // entity_id, which means nothing to a user.
+  testWidgets('the data section does not show the profile entity id', (
+    WidgetTester tester,
+  ) async {
+    await _pumpAccountPage(tester, size: const Size(390, 2000));
+
+    expect(find.text('Email address'), findsOneWidget);
+    expect(find.text(_profile.entityId), findsNothing);
+    expect(find.text('#eduid'), findsNothing);
+  });
 }
