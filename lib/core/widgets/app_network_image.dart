@@ -64,6 +64,12 @@ class AppNetworkImage extends StatelessWidget {
     return placeholder;
   }
 
+  /// Whether [fit] draws the whole image inside the box, never larger than it.
+  bool get _fitsInsideBox => switch (fit) {
+    null || BoxFit.contain || BoxFit.scaleDown => true,
+    _ => false,
+  };
+
   /// The provider for [imageUrl], decoded at display size where that is safe.
   ///
   /// On native platforms the image is decoded no larger than the box it is
@@ -71,12 +77,16 @@ class AppNetworkImage extends StatelessWidget {
   /// aspect ratio; the default `exact` policy would stretch every badge into
   /// the box's proportions.
   ///
+  /// That only holds when the whole image fits inside the box. A [fit] that
+  /// fills the box, such as [BoxFit.cover], would scale a fit-sized decode back
+  /// up and blur it, so those images are decoded at full size.
+  ///
   /// On the web the image is decoded at full size. The web engine downscales a
   /// resized image without any filtering, which makes it look pixelated, while
   /// painting the full image into the box uses the widget's filter quality.
   ImageProvider<Object> _imageProvider(BuildContext context) {
     final ImageProvider<Object> network = NetworkImage(imageUrl);
-    if (kIsWeb) {
+    if (kIsWeb || !_fitsInsideBox) {
       return network;
     }
     final int? cacheWidth = _cacheDimension(width, context);
