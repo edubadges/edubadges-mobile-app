@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class AppNetworkImage extends StatelessWidget {
@@ -63,19 +64,53 @@ class AppNetworkImage extends StatelessWidget {
     return placeholder;
   }
 
+  /// Whether [fit] draws the whole image inside the box, never larger than it.
+  bool get _fitsInsideBox => switch (fit) {
+    null || BoxFit.contain || BoxFit.scaleDown => true,
+    _ => false,
+  };
+
+  /// The provider for [imageUrl], decoded at display size where that is safe.
+  ///
+  /// On native platforms the image is decoded no larger than the box it is
+  /// shown in, to save memory. [ResizeImagePolicy.fit] keeps the image's own
+  /// aspect ratio; the default `exact` policy would stretch every badge into
+  /// the box's proportions.
+  ///
+  /// That only holds when the whole image fits inside the box. A [fit] that
+  /// fills the box, such as [BoxFit.cover], would scale a fit-sized decode back
+  /// up and blur it, so those images are decoded at full size.
+  ///
+  /// On the web the image is decoded at full size. The web engine downscales a
+  /// resized image without any filtering, which makes it look pixelated, while
+  /// painting the full image into the box uses the widget's filter quality.
+  ImageProvider<Object> _imageProvider(BuildContext context) {
+    final ImageProvider<Object> network = NetworkImage(imageUrl);
+    if (kIsWeb || !_fitsInsideBox) {
+      return network;
+    }
+    final int? cacheWidth = _cacheDimension(width, context);
+    final int? cacheHeight = _cacheDimension(height, context);
+    if (cacheWidth == null && cacheHeight == null) {
+      return network;
+    }
+    return ResizeImage(
+      network,
+      width: cacheWidth,
+      height: cacheHeight,
+      policy: ResizeImagePolicy.fit,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final int? cacheWidth = _cacheDimension(width, context);
-    final int? cacheHeight = _cacheDimension(height, context);
-    return Image.network(
-      imageUrl,
+    return Image(
+      image: _imageProvider(context),
       width: width,
       height: height,
       fit: fit,
       semanticLabel: semanticLabel,
-      cacheWidth: cacheWidth,
-      cacheHeight: cacheHeight,
       gaplessPlayback: true,
       loadingBuilder:
           (
