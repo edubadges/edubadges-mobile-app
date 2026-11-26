@@ -205,10 +205,6 @@
     "@institution": {
         "description": "Label for the educational institution field"
     },
-    "eduid": "#eduid",
-    "@eduid": {
-        "description": "Label for the eduID identifier field"
-    },
     "memberSince": "Member since",
     "@memberSince": {
         "description": "Label showing when the user became a member"

@@ -172,9 +172,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get institution => 'Instelling';
 
   @override
-  String get eduid => '#eduid';
-
-  @override
   String get memberSince => 'Lid sinds';
 
   @override
