@@ -8,6 +8,7 @@ import 'package:edubadges/features/badge_details/domain/entities/badge_details_q
 import 'package:edubadges/features/badge_details/domain/enums/badge_details_scope.dart';
 import 'package:edubadges/features/badge_details/domain/repositories/badge_details_repository.dart';
 import 'package:edubadges/features/badge_details/domain/repositories/badge_details_repository_impl.dart';
+import 'package:edubadges/features/badges_overview/domain/entities/badges_overview_state.dart';
 import 'package:edubadges/features/badges_overview/presentation/providers/badges_overview_providers.dart';
 import 'package:edubadges/features/collections/presentation/providers/collections_providers.dart';
 import 'package:edubadges/shared/data/models/badge_class_model.dart';
@@ -144,7 +145,21 @@ final cancelEnrollmentProvider =
       ref,
     ) {
       return (String badgeClassId) async {
-        final overview = await ref.read(badgesOverviewProvider.future);
+        final AsyncValue<BadgesOverviewState> shown = ref.read(
+          badgesOverviewProvider,
+        );
+        final BadgesOverviewState overview;
+        if (shown.hasError && shown.hasValue) {
+          // After a failed refresh the overview keeps showing the badges it
+          // had, so the request is cancelled from those.
+          overview = shown.requireValue;
+        } else {
+          try {
+            overview = await ref.read(badgesOverviewProvider.future);
+          } on Failure catch (failure) {
+            return Left(failure);
+          }
+        }
         final String? enrollmentEntityId = overview.requestedBadges
             .firstWhereOrNull(
               (element) =>
