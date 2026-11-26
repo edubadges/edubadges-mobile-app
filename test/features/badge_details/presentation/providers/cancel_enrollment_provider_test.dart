@@ -60,13 +60,29 @@ class _FakeBadgesOverviewNotifier extends BadgesOverviewNotifier {
   _FakeBadgesOverviewNotifier({
     this.requestedBadges = const [],
     this.onRefresh,
+    this.buildFailure,
   });
 
   final List<BadgeInstanceEntity> requestedBadges;
   final void Function()? onRefresh;
+  final Failure? buildFailure;
+
+  /// Fails like a background refresh: the overview keeps its badges.
+  void failRefresh(Failure failure) {
+    final AsyncError<BadgesOverviewState> error = AsyncError(
+      failure,
+      StackTrace.current,
+    );
+    // ignore: invalid_use_of_internal_member
+    state = error.copyWithPrevious(state);
+  }
 
   @override
   Future<BadgesOverviewState> build() async {
+    final Failure? buildFailure = this.buildFailure;
+    if (buildFailure != null) {
+      throw buildFailure;
+    }
     return BadgesOverviewState(
       claimedBadges: const [],
       unclaimedBadges: const [],
@@ -212,6 +228,55 @@ void main() {
 
       expect(result, const Left<Failure, void>(failure));
       expect(repository.cancelCalls, ['enrollment-1']);
+    });
+
+    test(
+      'cancels from the badges still shown after a failed refresh',
+      () async {
+        final repository = _FakeBadgeDetailsRepository();
+        final notifier = _FakeBadgesOverviewNotifier(
+          requestedBadges: [_requestedEnrollment()],
+        );
+        final container = ProviderContainer(
+          overrides: [
+            badgeDetailsRepositoryProvider.overrideWithValue(repository),
+            badgesOverviewProvider.overrideWith(() => notifier),
+          ],
+        );
+        addTearDown(container.dispose);
+        await container.read(badgesOverviewProvider.future);
+        notifier.failRefresh(const ServerFailure('Server error', 500));
+
+        final result = await container.read(cancelEnrollmentProvider)(
+          'badge-slug',
+        );
+
+        expect(result, const Right<Failure, void>(null));
+        expect(repository.cancelCalls, ['enrollment-1']);
+      },
+    );
+
+    test('returns the failure when the badges never loaded', () async {
+      const failure = ServerFailure('Server error', 500);
+      final repository = _FakeBadgeDetailsRepository();
+      final container = ProviderContainer(
+        overrides: [
+          badgeDetailsRepositoryProvider.overrideWithValue(repository),
+          badgesOverviewProvider.overrideWith(
+            () => _FakeBadgesOverviewNotifier(buildFailure: failure),
+          ),
+        ],
+        retry: (int retryCount, Object error) => null,
+      );
+      addTearDown(container.dispose);
+
+      // This used to throw, leaving the cancel button spinning.
+      final result = await container.read(cancelEnrollmentProvider)(
+        'badge-slug',
+      );
+
+      expect(result, const Left<Failure, void>(failure));
+      expect(repository.cancelCalls, isEmpty);
     });
   });
 }

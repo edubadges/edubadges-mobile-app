@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:edubadges/core/constants/assets.dart';
 import 'package:edubadges/core/constants/layout_constants.dart';
+import 'package:edubadges/core/utils/logger.dart';
 import 'package:edubadges/core/utils/platform_info.dart';
 import 'package:edubadges/core/widgets/page_area_semantics.dart';
 import 'package:edubadges/features/account/presentation/providers/account_providers.dart';
+import 'package:edubadges/features/badges_overview/domain/entities/badges_overview_state.dart';
 import 'package:edubadges/features/badges_overview/presentation/providers/badges_overview_providers.dart';
 import 'package:edubadges/l10n/app_localizations.dart';
 import 'package:edubadges/shared/presentation/providers/app_badge_providers.dart';
@@ -91,8 +93,26 @@ class _MainPageState extends ConsumerState<MainPage>
       if (badgesAsync.hasValue) {
         await ref.read(badgesOverviewProvider.notifier).refresh();
       }
+      // The page can close while the badges load, for example when the
+      // session expires on resume and the app returns to the login screen.
+      // `ref` throws once the page is gone.
+      if (!mounted) return;
 
-      final badgesState = await ref.read(badgesOverviewProvider.future);
+      final BadgesOverviewState badgesState;
+      try {
+        badgesState = await ref.read(badgesOverviewProvider.future);
+      } catch (error, stackTrace) {
+        // The overview shows the failure itself and keeps the badges it had.
+        // The app icon keeps its count until the badges load again.
+        logger.w(
+          'Failed to load badges to sync the app badge',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        return;
+      }
+      if (!mounted) return;
+
       await ref
           .read(appBadgeServiceProvider)
           .syncUnclaimedCount(badgesState.unclaimedCount);
