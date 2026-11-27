@@ -56,10 +56,9 @@ class CatalogBadgeCard extends ConsumerWidget {
         // No chips: grade and award date only exist once a badge is awarded,
         // and /catalog does not return the extension set that holds the time
         // investment. Only /badge-classes/{id} does, one badge per request.
-        isPublic: !badge.isPrivate,
-        visibilityLabel: badge.isPrivate
-            ? l10n.semanticsBadgeVisibilityPrivate
-            : l10n.semanticsBadgeVisibilityPublic,
+        // No visibility shield either: the shield shows whether a learner's
+        // own badge is public, and a catalog entry is a badge class, not a
+        // badge the learner holds. Badge details show it for claimed badges.
         imageSemanticLabel: l10n.semanticsBadgeImage,
         onTap: onTap,
       );

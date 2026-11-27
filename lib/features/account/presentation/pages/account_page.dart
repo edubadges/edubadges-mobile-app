@@ -199,7 +199,6 @@ class _AccountPageState extends ConsumerState<AccountPage> {
           value: profile.institution!,
           showBadge: false,
         ),
-      (label: l10n.eduid, value: profile.entityId, showBadge: false),
       (
         label: l10n.memberSince,
         value: l10n.memberSinceDateValue(profile.dateJoined),
