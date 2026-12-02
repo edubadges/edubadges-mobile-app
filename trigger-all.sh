@@ -12,7 +12,7 @@ for branch in develop test acceptance main; do
   echo "→ Triggering for $branch"
   gh workflow run "$TRIGGER" \
     --ref build-web --field source-branch="$branch"
-  sleep 5  # rate limit courtesy
+  sleep 20 # rate limit courtesy
 done
 
 echo "Done — all 4 dispatched."
