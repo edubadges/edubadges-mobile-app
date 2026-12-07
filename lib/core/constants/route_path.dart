@@ -31,6 +31,10 @@ class RoutePath {
   static const String badgeQualityAssuranceLegacy =
       '/quality-assurance/:scope/:id';
   static const String catalog = '/catalog';
+
+  /// Website page that lists the badges awarded directly to the user. The app
+  /// shows those on the badges overview, so the link redirects there.
+  static const String directAwards = '/direct-awards';
   static const String account = '/account';
   static const String notificationPermission = '/notification-permission';
   static const String agreementDetails = '/agreement/:id';
