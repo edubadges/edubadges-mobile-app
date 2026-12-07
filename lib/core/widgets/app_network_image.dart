@@ -1,3 +1,4 @@
+import 'package:edubadges/core/widgets/browser_resized_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -81,16 +82,42 @@ class AppNetworkImage extends StatelessWidget {
   /// fills the box, such as [BoxFit.cover], would scale a fit-sized decode back
   /// up and blur it, so those images are decoded at full size.
   ///
-  /// On the web the image is decoded at full size. The web engine downscales a
-  /// resized image without any filtering, which makes it look pixelated, while
-  /// painting the full image into the box uses the widget's filter quality.
-  ImageProvider<Object> _imageProvider(BuildContext context) {
+  /// On the web the browser resizes the image to the box instead (see
+  /// [browserResizedNetworkImage]). Flutter's own decode-time resize is
+  /// unfiltered there, and shrinking the full image while painting it blurs
+  /// small logos.
+  ///
+  /// The box is [width] x [height] as the parent's [constraints] allow, since
+  /// a tight parent, such as an [Expanded], overrides the requested size.
+  ImageProvider<Object> _imageProvider(
+    BuildContext context,
+    BoxConstraints constraints,
+  ) {
     final ImageProvider<Object> network = NetworkImage(imageUrl);
-    if (kIsWeb || !_fitsInsideBox) {
+    final bool cover = fit == BoxFit.cover;
+    if (!_fitsInsideBox && !(kIsWeb && cover)) {
       return network;
     }
-    final int? cacheWidth = _cacheDimension(width, context);
-    final int? cacheHeight = _cacheDimension(height, context);
+    final int? cacheWidth = _cacheDimension(
+      width == null ? null : constraints.constrainWidth(width!),
+      context,
+    );
+    final int? cacheHeight = _cacheDimension(
+      height == null ? null : constraints.constrainHeight(height!),
+      context,
+    );
+    if (kIsWeb) {
+      if (cacheWidth == null || cacheHeight == null) {
+        return network;
+      }
+      return browserResizedNetworkImage(
+        imageUrl,
+        boxWidth: cacheWidth,
+        boxHeight: cacheHeight,
+        fit: fit ?? BoxFit.scaleDown,
+        scale: MediaQuery.devicePixelRatioOf(context),
+      );
+    }
     if (cacheWidth == null && cacheHeight == null) {
       return network;
     }
@@ -104,13 +131,24 @@ class AppNetworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(builder: _buildImage);
+  }
+
+  Widget _buildImage(BuildContext context, BoxConstraints constraints) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final ImageProvider<Object> image = _imageProvider(context, constraints);
     return Image(
-      image: _imageProvider(context),
+      image: image,
       width: width,
       height: height,
       fit: fit,
       semanticLabel: semanticLabel,
+      // A browser-resized image already has the device pixels it is drawn at.
+      // Drawing it unfiltered copies it 1:1, also when the box sits between
+      // pixels, where filtering would smear every edge over two pixels.
+      filterQuality: kIsWeb && image is! NetworkImage
+          ? FilterQuality.none
+          : FilterQuality.medium,
       gaplessPlayback: true,
       loadingBuilder:
           (
