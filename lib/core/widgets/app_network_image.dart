@@ -102,7 +102,7 @@ class AppNetworkImage extends StatelessWidget {
         imageUrl,
         boxWidth: cacheWidth,
         boxHeight: cacheHeight,
-        cover: cover,
+        fit: fit ?? BoxFit.scaleDown,
         scale: MediaQuery.devicePixelRatioOf(context),
       );
     }
@@ -127,9 +127,9 @@ class AppNetworkImage extends StatelessWidget {
       height: height,
       fit: fit,
       semanticLabel: semanticLabel,
-      // A browser-resized image already has the box's device pixels. Drawing
-      // it unfiltered copies it 1:1, also when the box sits between pixels,
-      // where filtering would smear every edge over two pixels.
+      // A browser-resized image already has the device pixels it is drawn at.
+      // Drawing it unfiltered copies it 1:1, also when the box sits between
+      // pixels, where filtering would smear every edge over two pixels.
       filterQuality: kIsWeb && image is! NetworkImage
           ? FilterQuality.none
           : FilterQuality.medium,

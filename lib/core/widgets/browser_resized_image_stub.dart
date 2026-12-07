@@ -6,7 +6,7 @@ ImageProvider<Object> browserResizedNetworkImage(
   String url, {
   required int boxWidth,
   required int boxHeight,
-  required bool cover,
+  required BoxFit fit,
   required double scale,
 }) {
   return NetworkImage(url);

@@ -84,7 +84,7 @@ void main() {
         _url,
         boxWidth: 72,
         boxHeight: 72,
-        cover: false,
+        fit: BoxFit.scaleDown,
         scale: 2.0,
       ),
     );
@@ -109,7 +109,7 @@ void main() {
         _url,
         boxWidth: 48,
         boxHeight: 48,
-        cover: true,
+        fit: BoxFit.cover,
         scale: 1.0,
       ),
     );

@@ -62,4 +62,17 @@ void main() {
       (width: 10, height: 1),
     );
   });
+
+  test('enlarges a small image to the box when asked', () {
+    expect(
+      imageDecodeSize(
+        imageWidth: 20,
+        imageHeight: 10,
+        boxWidth: 72,
+        boxHeight: 72,
+        enlarge: true,
+      ),
+      (width: 72, height: 36),
+    );
+  });
 }
