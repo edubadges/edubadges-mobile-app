@@ -86,14 +86,26 @@ class AppNetworkImage extends StatelessWidget {
   /// [browserResizedNetworkImage]). Flutter's own decode-time resize is
   /// unfiltered there, and shrinking the full image while painting it blurs
   /// small logos.
-  ImageProvider<Object> _imageProvider(BuildContext context) {
+  ///
+  /// The box is [width] x [height] as the parent's [constraints] allow, since
+  /// a tight parent, such as an [Expanded], overrides the requested size.
+  ImageProvider<Object> _imageProvider(
+    BuildContext context,
+    BoxConstraints constraints,
+  ) {
     final ImageProvider<Object> network = NetworkImage(imageUrl);
     final bool cover = fit == BoxFit.cover;
     if (!_fitsInsideBox && !(kIsWeb && cover)) {
       return network;
     }
-    final int? cacheWidth = _cacheDimension(width, context);
-    final int? cacheHeight = _cacheDimension(height, context);
+    final int? cacheWidth = _cacheDimension(
+      width == null ? null : constraints.constrainWidth(width!),
+      context,
+    );
+    final int? cacheHeight = _cacheDimension(
+      height == null ? null : constraints.constrainHeight(height!),
+      context,
+    );
     if (kIsWeb) {
       if (cacheWidth == null || cacheHeight == null) {
         return network;
@@ -119,8 +131,12 @@ class AppNetworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(builder: _buildImage);
+  }
+
+  Widget _buildImage(BuildContext context, BoxConstraints constraints) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final ImageProvider<Object> image = _imageProvider(context);
+    final ImageProvider<Object> image = _imageProvider(context, constraints);
     return Image(
       image: image,
       width: width,

@@ -11,16 +11,20 @@ Future<ImageProvider<Object>> _pumpAndGetProvider(
   double? width,
   double? height,
   BoxFit? fit,
+  Size? parentSize,
 }) async {
+  final Widget image = AppNetworkImage(
+    imageUrl: _url,
+    width: width,
+    height: height,
+    fit: fit,
+  );
   await tester.pumpWidget(
     MaterialApp(
       home: Center(
-        child: AppNetworkImage(
-          imageUrl: _url,
-          width: width,
-          height: height,
-          fit: fit,
-        ),
+        child: parentSize == null
+            ? image
+            : SizedBox.fromSize(size: parentSize, child: image),
       ),
     ),
   );
@@ -121,5 +125,38 @@ void main() {
     final ImageProvider<Object> provider = await _pumpAndGetProvider(tester);
 
     expect(provider, const NetworkImage(_url));
+  });
+
+  testWidgets('sizes the image to the box a tight parent gives it', (
+    WidgetTester tester,
+  ) async {
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // Like an Expanded: the parent overrides the requested 100 px width.
+    final ImageProvider<Object> provider = await _pumpAndGetProvider(
+      tester,
+      width: 100,
+      height: 100,
+      parentSize: const Size(300, 100),
+    );
+
+    expect(
+      provider,
+      kIsWeb
+          ? browserResizedNetworkImage(
+              _url,
+              boxWidth: 300,
+              boxHeight: 100,
+              fit: BoxFit.scaleDown,
+              scale: 1.0,
+            )
+          : const ResizeImage(
+              NetworkImage(_url),
+              width: 300,
+              height: 100,
+              policy: ResizeImagePolicy.fit,
+            ),
+    );
   });
 }
