@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:edubadges/app/routes.dart';
 import 'package:edubadges/core/network/network_config.dart';
 import 'package:edubadges/core/network/network_providers.dart';
+import 'package:edubadges/features/login/data/datasources/login_remote_datasource.dart';
+import 'package:edubadges/features/login/data/models/login_user_status.dart';
+import 'package:edubadges/features/login/presentation/providers/login_providers.dart';
 import 'package:edubadges/shared/presentation/providers/auth_providers.dart';
 import 'package:edubadges/shared/presentation/providers/permission_providers.dart';
 import 'package:flutter/widgets.dart';
@@ -16,13 +21,30 @@ class _LoggedOut extends AuthNotifier {
   Future<bool> build() async => false;
 }
 
+class _LoggedIn extends AuthNotifier {
+  @override
+  Future<bool> build() async => true;
+}
+
+/// Keeps the login status loading, so a logged-in test makes no request.
+class _PendingLoginRemote implements LoginRemoteDataSource {
+  @override
+  Future<LoginUserAuthStatus> login() =>
+      Completer<LoginUserAuthStatus>().future;
+}
+
 void main() {
   const entityId = 'Kq_WelCoQ62SRMgucb_q4g';
 
-  Future<RouteMatchList> resolve(WidgetTester tester, String location) async {
+  Future<RouteMatchList> resolve(
+    WidgetTester tester,
+    String location, {
+    bool loggedIn = false,
+  }) async {
     final container = ProviderContainer(
       overrides: [
-        authProvider.overrideWith(_LoggedOut.new),
+        authProvider.overrideWith(loggedIn ? _LoggedIn.new : _LoggedOut.new),
+        loginRemoteDataSourceProvider.overrideWithValue(_PendingLoginRemote()),
         shouldShowNotificationPermissionPromptProvider.overrideWith(
           (ref) async => false,
         ),
@@ -75,4 +97,21 @@ void main() {
       expect(lastRouteName(match), 'badge-details-public');
     },
   );
+
+  testWidgets('/direct-awards opens the badges overview when logged in', (
+    tester,
+  ) async {
+    final match = await resolve(tester, '/direct-awards', loggedIn: true);
+
+    expect(match.uri.path, '/');
+    expect(match.last.route.name, 'badges');
+  });
+
+  testWidgets('/direct-awards asks a logged-out visitor to log in', (
+    tester,
+  ) async {
+    final match = await resolve(tester, '/direct-awards');
+
+    expect(match.uri.path, '/login');
+  });
 }

@@ -88,6 +88,16 @@ void main() {
       }
     });
 
+    test('claim the direct awards page on every edubadges host', () {
+      for (final host in _hosts) {
+        expect(
+          filter.claims('https://$host/direct-awards'),
+          isTrue,
+          reason: host,
+        );
+      }
+    });
+
     test('leave collection links and other pages in the browser', () {
       for (final host in _hosts) {
         expect(
@@ -119,7 +129,7 @@ void main() {
       }
     });
 
-    test('association file claims /public/* but not collections', () {
+    test('association file claims /public/* and direct awards', () {
       final aasa =
           jsonDecode(
                 File(
@@ -134,7 +144,12 @@ void main() {
       // The first matching component wins, so the exclusion must come first.
       expect(detail['components'], [
         {'/': '/public/collections/*', 'exclude': true},
+        {'/': '/public/assertions/*', 'exclude': true},
+        {'/': '/public/institutions/*', 'exclude': true},
+        {'/': '/public/faculties/*', 'exclude': true},
+        {'/': '/public/issuers/*', 'exclude': true},
         {'/': '/public/*'},
+        {'/': '/direct-awards'},
       ]);
     });
   });

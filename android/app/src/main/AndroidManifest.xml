@@ -27,6 +27,8 @@
                  /public/collections/<id> stays in the browser. Simple globs cannot
                  exclude "/", and pathAdvancedPattern is ignored below API 31. -->
             <data android:pathPattern="/public/......................" />
+            <!-- The website's direct awards page. -->
+            <data android:path="/direct-awards" />
         </intent-filter>
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
