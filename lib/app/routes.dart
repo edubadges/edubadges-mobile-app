@@ -230,6 +230,13 @@ final appRouter = Provider<GoRouter>((ref) {
         },
       ),
 
+      // The website's direct awards page. Direct awards are listed on the
+      // badges overview, where the user can claim them.
+      GoRoute(
+        path: RoutePath.directAwards,
+        redirect: (context, state) => RoutePath.main,
+      ),
+
       GoRoute(
         path: RoutePath.badgeQualityAssuranceLegacy,
         name: 'badge-quality-assurance-legacy',
