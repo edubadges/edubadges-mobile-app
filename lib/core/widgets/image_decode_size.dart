@@ -25,3 +25,17 @@ import 'dart:math' as math;
     height: math.max(1, (imageHeight * scale).round()),
   );
 }
+
+/// Where an image of [width] x [height] pixels starts in a box when it is
+/// centred on whole pixels. Negative when the image is larger than the box.
+({int left, int top}) centeredInBox({
+  required int width,
+  required int height,
+  required int boxWidth,
+  required int boxHeight,
+}) {
+  return (
+    left: ((boxWidth - width) / 2).floor(),
+    top: ((boxHeight - height) / 2).floor(),
+  );
+}
