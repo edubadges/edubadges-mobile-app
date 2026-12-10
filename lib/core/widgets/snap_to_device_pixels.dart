@@ -60,6 +60,9 @@ class RenderSnapToDevicePixels extends RenderProxyBox {
   /// How far the child was moved when it was last painted.
   Offset _shift = Offset.zero;
 
+  /// Where this box was on screen when it was last painted or checked.
+  Offset? _position;
+
   // Its own layer, so that snapping again repaints only this box.
   @override
   bool get isRepaintBoundary => true;
@@ -79,7 +82,9 @@ class RenderSnapToDevicePixels extends RenderProxyBox {
 
   /// An ancestor can move this box without painting it again: scrolling and
   /// route transitions only move its layer. So after every frame, each box
-  /// checks whether it still sits on the pixel grid.
+  /// checks whether it was moved, and if so paints again in the next frame.
+  /// While it keeps moving it is painted every frame, snapped to where it is
+  /// in that frame; only the first frame of a movement can be off the grid.
   static void _watchFrames() {
     if (_watchingFrames) {
       return;
@@ -101,20 +106,25 @@ class RenderSnapToDevicePixels extends RenderProxyBox {
     if (!attached) {
       return;
     }
-    final Offset moved = _computeShift() - _shift;
-    if (moved.distance * devicePixelRatio > 0.01) {
+    final ({Offset? position, Offset shift}) placement = _placement();
+    final bool moved = placement.position != _position;
+    _position = placement.position;
+    final Offset offGrid = placement.shift - _shift;
+    if (moved || offGrid.distance * devicePixelRatio > 0.01) {
       markNeedsPaint();
     }
   }
 
-  /// The move that puts the child's content on a whole device pixel.
-  Offset _computeShift() {
+  /// Where this box is on screen, and the move that puts the child's content
+  /// on a whole device pixel there.
+  ///
+  /// The position is null for a box that cannot be snapped: one that is scaled
+  /// or rotated, or not on screen (which has a zero matrix).
+  ({Offset? position, Offset shift}) _placement() {
     if (!hasSize) {
-      return Offset.zero;
+      return (position: null, shift: Offset.zero);
     }
     final Float64List matrix = getTransformTo(null).storage;
-    // Only a box that is merely moved can be snapped, not a scaled or rotated
-    // one (or one that is not on screen, which has a zero matrix).
     const double tolerance = 1e-6;
     final bool onlyMoved =
         (matrix[0] - 1).abs() < tolerance &&
@@ -124,11 +134,14 @@ class RenderSnapToDevicePixels extends RenderProxyBox {
         matrix[3].abs() < tolerance &&
         matrix[7].abs() < tolerance;
     if (!onlyMoved) {
-      return Offset.zero;
+      return (position: null, shift: Offset.zero);
     }
-    return Offset(
-      _snap(matrix[12], size.width),
-      _snap(matrix[13], size.height),
+    return (
+      position: Offset(matrix[12], matrix[13]),
+      shift: Offset(
+        _snap(matrix[12], size.width),
+        _snap(matrix[13], size.height),
+      ),
     );
   }
 
@@ -142,7 +155,9 @@ class RenderSnapToDevicePixels extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    _shift = _computeShift();
+    final ({Offset? position, Offset shift}) placement = _placement();
+    _position = placement.position;
+    _shift = placement.shift;
     super.paint(context, offset + _shift);
   }
 

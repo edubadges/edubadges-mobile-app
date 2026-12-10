@@ -104,6 +104,30 @@ void main() {
     expect(_contentInPixels(tester, 2), const Offset(21, 60));
   });
 
+  testWidgets('stays snapped while an ancestor keeps moving it', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      _snappedAt(const Offset(10, 30), devicePixelRatio: 2),
+    );
+
+    // Only the first frame of a movement can be off the grid.
+    await tester.pumpWidget(
+      _snappedAt(const Offset(10.25, 30), devicePixelRatio: 2),
+    );
+    // From then on every frame is snapped as it is drawn: 21.5 and 22.5
+    // device pixels both go to the next whole pixel.
+    await tester.pumpWidget(
+      _snappedAt(const Offset(10.75, 30), devicePixelRatio: 2),
+    );
+    expect(_contentInPixels(tester, 2), const Offset(22, 60));
+
+    await tester.pumpWidget(
+      _snappedAt(const Offset(11.25, 30), devicePixelRatio: 2),
+    );
+    expect(_contentInPixels(tester, 2), const Offset(23, 60));
+  });
+
   testWidgets('does not move scaled content', (WidgetTester tester) async {
     await tester.pumpWidget(
       Directionality(
