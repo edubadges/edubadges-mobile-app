@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:edubadges/core/widgets/browser_resized_image.dart';
 import 'package:edubadges/core/widgets/snap_to_device_pixels.dart';
 import 'package:flutter/foundation.dart';
@@ -26,7 +28,9 @@ class AppNetworkImage extends StatelessWidget {
       return null;
     }
     final double devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-    return (logicalSize * devicePixelRatio).round();
+    // At least one pixel: a box under half a pixel wide, as at the start of a
+    // size animation, would otherwise ask for an image without pixels.
+    return math.max(1, (logicalSize * devicePixelRatio).round());
   }
 
   Widget _loadingPlaceholder(BuildContext context, BoxConstraints constraints) {

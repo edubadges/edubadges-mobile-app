@@ -159,4 +159,36 @@ void main() {
             ),
     );
   });
+
+  testWidgets('asks for at least one pixel in a box thinner than a pixel', (
+    WidgetTester tester,
+  ) async {
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ImageProvider<Object> provider = await _pumpAndGetProvider(
+      tester,
+      width: 100,
+      height: 100,
+      parentSize: const Size(0.2, 100),
+    );
+
+    expect(
+      provider,
+      kIsWeb
+          ? browserResizedNetworkImage(
+              _url,
+              boxWidth: 1,
+              boxHeight: 100,
+              fit: BoxFit.scaleDown,
+              scale: 1.0,
+            )
+          : const ResizeImage(
+              NetworkImage(_url),
+              width: 1,
+              height: 100,
+              policy: ResizeImagePolicy.fit,
+            ),
+    );
+  });
 }
