@@ -60,7 +60,7 @@ class RenderSnapToDevicePixels extends RenderProxyBox {
   /// How far the child was moved when it was last painted.
   Offset _shift = Offset.zero;
 
-  /// Where this box was on screen when it was last painted or checked.
+  /// Where this box was on screen at the last check after a frame.
   Offset? _position;
 
   // Its own layer, so that snapping again repaints only this box.
@@ -156,7 +156,10 @@ class RenderSnapToDevicePixels extends RenderProxyBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     final ({Offset? position, Offset shift}) placement = _placement();
-    _position = placement.position;
+    // Only the check after a frame updates a known position. Updating it here
+    // would hide a movement from that check, and a box that moves every frame
+    // would be painted only every other frame.
+    _position ??= placement.position;
     _shift = placement.shift;
     super.paint(context, offset + _shift);
   }

@@ -115,17 +115,22 @@ void main() {
     await tester.pumpWidget(
       _snappedAt(const Offset(10.25, 30), devicePixelRatio: 2),
     );
-    // From then on every frame is snapped as it is drawn: 21.5 and 22.5
-    // device pixels both go to the next whole pixel.
+    // From then on every frame is painted again, snapped to where it is.
     await tester.pumpWidget(
       _snappedAt(const Offset(10.75, 30), devicePixelRatio: 2),
     );
     expect(_contentInPixels(tester, 2), const Offset(22, 60));
 
+    // With the move of the previous frame, this one would be at 22.5.
     await tester.pumpWidget(
-      _snappedAt(const Offset(11.25, 30), devicePixelRatio: 2),
+      _snappedAt(const Offset(11, 30), devicePixelRatio: 2),
     );
-    expect(_contentInPixels(tester, 2), const Offset(23, 60));
+    expect(_contentInPixels(tester, 2), const Offset(22, 60));
+
+    await tester.pumpWidget(
+      _snappedAt(const Offset(11.75, 30), devicePixelRatio: 2),
+    );
+    expect(_contentInPixels(tester, 2), const Offset(24, 60));
   });
 
   testWidgets('does not move scaled content', (WidgetTester tester) async {
