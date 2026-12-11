@@ -28,13 +28,24 @@ Future<void> completeWebLoginRedirect(ProviderContainer container) async {
   container.read(dioProvider);
   final OidcAuthDataSource oidc = container.read(oidcAuthDataSourceProvider);
 
+  // The page the user asked for before going to eduID (SURF-692). It goes
+  // back on the login route, so a successful login opens it and a failed one
+  // keeps it for the next try.
+  final String? returnTo = RoutePath.safeReturnLocation(
+    container.read(loginReturnLocationStorageProvider).take(),
+  );
+
   bool succeeded = false;
   try {
     succeeded = await oidc.completeLoginFromRedirect(uri);
   } catch (e) {
     logger.e('Auth(web): failed to complete login redirect', error: e);
   } finally {
-    web.window.history.replaceState(null, '', RoutePath.login);
+    web.window.history.replaceState(
+      null,
+      '',
+      RoutePath.loginLocation(returnTo: returnTo),
+    );
   }
 
   container
