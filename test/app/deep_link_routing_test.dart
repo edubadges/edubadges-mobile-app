@@ -5,6 +5,7 @@ import 'package:edubadges/core/network/network_config.dart';
 import 'package:edubadges/core/network/network_providers.dart';
 import 'package:edubadges/features/login/data/datasources/login_remote_datasource.dart';
 import 'package:edubadges/features/login/data/models/login_user_status.dart';
+import 'package:edubadges/features/login/presentation/providers/auto_login_providers.dart';
 import 'package:edubadges/features/login/presentation/providers/login_providers.dart';
 import 'package:edubadges/shared/presentation/providers/auth_providers.dart';
 import 'package:edubadges/shared/presentation/providers/permission_providers.dart';
@@ -40,10 +41,12 @@ void main() {
     WidgetTester tester,
     String location, {
     bool loggedIn = false,
+    bool web = false,
   }) async {
     final container = ProviderContainer(
       overrides: [
         authProvider.overrideWith(loggedIn ? _LoggedIn.new : _LoggedOut.new),
+        publicBadgesNeedLoginProvider.overrideWithValue(web),
         loginRemoteDataSourceProvider.overrideWithValue(_PendingLoginRemote()),
         shouldShowNotificationPermissionPromptProvider.overrideWith(
           (ref) async => false,
@@ -97,6 +100,59 @@ void main() {
       expect(lastRouteName(match), 'badge-details-public');
     },
   );
+
+  // SURF-692: the API only serves badge classes to a logged-in user, so on
+  // web the page would spin forever. The visitor logs in first.
+  group('on web', () {
+    testWidgets('/public/<id> asks a logged-out visitor to log in first', (
+      tester,
+    ) async {
+      final match = await resolve(tester, '/public/$entityId', web: true);
+
+      expect(match.uri.path, '/login');
+      expect(match.uri.queryParameters['returnTo'], '/public/$entityId');
+    });
+
+    testWidgets('the older /public/catalog/<id> link logs in to the badge', (
+      tester,
+    ) async {
+      final match = await resolve(
+        tester,
+        '/public/catalog/$entityId',
+        web: true,
+      );
+
+      expect(match.uri.path, '/login');
+      expect(match.uri.queryParameters['returnTo'], '/public/$entityId');
+    });
+
+    testWidgets('quality assurance of a public badge logs in first', (
+      tester,
+    ) async {
+      final match = await resolve(
+        tester,
+        '/quality-assurance/public/$entityId',
+        web: true,
+      );
+
+      expect(match.uri.path, '/login');
+      expect(
+        match.uri.queryParameters['returnTo'],
+        '/public/$entityId/quality-assurance',
+      );
+    });
+
+    testWidgets('/public/<id> opens the badge when logged in', (tester) async {
+      final match = await resolve(
+        tester,
+        '/public/$entityId',
+        loggedIn: true,
+        web: true,
+      );
+
+      expect(lastRouteName(match), 'badge-details-public');
+    });
+  });
 
   testWidgets('/direct-awards opens the badges overview when logged in', (
     tester,
