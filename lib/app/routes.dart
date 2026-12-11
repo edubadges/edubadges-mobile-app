@@ -34,6 +34,7 @@ import 'package:edubadges/features/general_terms/presentation/pages/general_term
 import 'package:edubadges/features/general_terms/presentation/providers/general_terms_providers.dart';
 import 'package:edubadges/features/login/data/models/login_user_status.dart';
 import 'package:edubadges/features/login/presentation/pages/login_page.dart';
+import 'package:edubadges/features/login/presentation/providers/auto_login_providers.dart';
 import 'package:edubadges/features/login/presentation/providers/login_providers.dart';
 import 'package:edubadges/features/main/main_page.dart';
 import 'package:edubadges/features/notification_permission/presentation/pages/notification_permission_page.dart';
@@ -63,7 +64,10 @@ final appRouter = Provider<GoRouter>((ref) {
       final bool isGoingToLogin = state.uri.path == RoutePath.login;
 
       if (!loggedIn) {
-        return RoutePath.redirectForAnonymousVisitor(state.uri.path);
+        return RoutePath.redirectForAnonymousVisitor(
+          state.uri.path,
+          publicBadgesNeedLogin: ref.read(publicBadgesNeedLoginProvider),
+        );
       }
 
       // After login, decide where to go based on a priority system.
@@ -85,6 +89,10 @@ final appRouter = Provider<GoRouter>((ref) {
         }
         final loginStatus = loginStatusAsync.asData?.value;
         final language = ref.read(appLanguageProvider);
+        // The page a logged-out visitor asked for before logging in.
+        final String? returnTo = RoutePath.safeReturnLocation(
+          state.uri.queryParameters[RoutePath.returnToParameter],
+        );
 
         // Check if terms need to be agreed to.
         if (loginStatus is LoginTermsAgreementRequired) {
@@ -97,7 +105,7 @@ final appRouter = Provider<GoRouter>((ref) {
           // redirect, which kept the user on the login route. The terms route
           // reads the URL from this cache.
           cacheGeneralTermsMarkdownUrl(ref, termsUrl);
-          return RoutePath.generalTerms;
+          return RoutePath.generalTermsLocation(returnTo: returnTo);
         }
 
         // Check if notification permissions need to be asked.
@@ -110,8 +118,8 @@ final appRouter = Provider<GoRouter>((ref) {
           return RoutePath.notificationPermission;
         }
 
-        // Otherwise, go directly to the main page.
-        return RoutePath.main;
+        // Otherwise, go to the page asked for, or the main page.
+        return returnTo ?? RoutePath.main;
       }
 
       return null;
@@ -124,7 +132,11 @@ final appRouter = Provider<GoRouter>((ref) {
         builder: (context, state) {
           return PageTitle(
             title: (l10n) => l10n.pageTitleLogin,
-            child: const LoginPage(),
+            child: LoginPage(
+              returnTo: RoutePath.safeReturnLocation(
+                state.uri.queryParameters[RoutePath.returnToParameter],
+              ),
+            ),
           );
         },
       ),
@@ -156,11 +168,15 @@ final appRouter = Provider<GoRouter>((ref) {
           final url = extra is String && extra.isNotEmpty
               ? extra
               : ref.read(generalTermsMarkdownUrlCacheProvider) ?? '';
+          final String? returnTo = RoutePath.safeReturnLocation(
+            state.uri.queryParameters[RoutePath.returnToParameter],
+          );
           return PageTitle(
             title: (l10n) => l10n.generalAgreementTitle,
             child: DeferredWidget(
               loadLibrary: general_terms.loadLibrary,
-              createWidget: () => general_terms.GeneralTermsPage(url: url),
+              createWidget: () =>
+                  general_terms.GeneralTermsPage(url: url, returnTo: returnTo),
             ),
           );
         },

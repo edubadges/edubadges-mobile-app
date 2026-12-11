@@ -18,7 +18,11 @@ import 'package:go_router/go_router.dart';
 class GeneralTermsPage extends ConsumerStatefulWidget {
   final String url;
 
-  const GeneralTermsPage({super.key, required this.url});
+  /// The page to open once the terms are accepted, instead of the main page:
+  /// the public badge a logged-out visitor asked for (SURF-692).
+  final String? returnTo;
+
+  const GeneralTermsPage({super.key, required this.url, this.returnTo});
 
   @override
   ConsumerState<GeneralTermsPage> createState() => _GeneralTermsPageState();
@@ -81,7 +85,7 @@ class _GeneralTermsPageState extends ConsumerState<GeneralTermsPage> {
       if (shouldShowNotificationPrompt) {
         context.go(RoutePath.notificationPermission);
       } else {
-        context.go(RoutePath.main);
+        context.go(widget.returnTo ?? RoutePath.main);
       }
     }
   }

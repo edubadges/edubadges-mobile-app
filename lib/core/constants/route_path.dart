@@ -73,9 +73,91 @@ class RoutePath {
   /// public.
   ///
   /// Every protected location goes to [login]. On web the login page then
-  /// starts the eduID login right away; public pages never get there.
-  static String? redirectForAnonymousVisitor(String path) {
+  /// starts the eduID login right away.
+  ///
+  /// With [publicBadgesNeedLogin] a public badge class page
+  /// ([isPublicBadgePage]) goes to the login as well, with the page as its
+  /// `returnTo`, so the visitor gets back to the badge after logging in. The
+  /// API only serves badge classes to a logged-in user, so without a login
+  /// that page cannot load (SURF-692).
+  static String? redirectForAnonymousVisitor(
+    String path, {
+    bool publicBadgesNeedLogin = false,
+  }) {
+    if (publicBadgesNeedLogin && isPublicBadgePage(path)) {
+      return loginLocation(returnTo: path);
+    }
     return isPublicPath(path) ? null : login;
+  }
+
+  /// Name of the query parameter that holds where to go after logging in.
+  static const String returnToParameter = 'returnTo';
+
+  /// The login route, which opens [returnTo] once the user has logged in.
+  static String loginLocation({String? returnTo}) {
+    return _withReturnTo(login, returnTo);
+  }
+
+  /// The general terms route, which opens [returnTo] once the terms are
+  /// accepted.
+  static String generalTermsLocation({String? returnTo}) {
+    return _withReturnTo(generalTerms, returnTo);
+  }
+
+  static String _withReturnTo(String path, String? returnTo) {
+    final String? location = safeReturnLocation(returnTo);
+    if (location == null) {
+      return path;
+    }
+    return Uri(
+      path: path,
+      queryParameters: {returnToParameter: location},
+    ).toString();
+  }
+
+  /// Whether [path] is a public badge class page or its quality assurance
+  /// page: `/public/<id>` or `/public/<id>/quality-assurance`.
+  ///
+  /// The legacy `/public/catalog/<id>` link is not: it redirects to
+  /// `/public/<id>`, which is.
+  static bool isPublicBadgePage(String path) {
+    final List<String> segments = path.split('/');
+    // A leading slash gives an empty first segment.
+    if (segments.length < 3 || segments[0].isNotEmpty) {
+      return false;
+    }
+    if (segments[1] != 'public') {
+      return false;
+    }
+    final String id = segments[2];
+    if (id.isEmpty || id == 'catalog' || id == '.' || id == '..') {
+      return false;
+    }
+    return segments.length == 3 ||
+        (segments.length == 4 && segments[3] == 'quality-assurance');
+  }
+
+  /// [location] when it is a page the app may open after logging in, else
+  /// null.
+  ///
+  /// The value comes from the address bar, so only a path inside the app that
+  /// is a public badge page is accepted: no scheme, host or other page.
+  static String? safeReturnLocation(String? location) {
+    if (location == null || location.isEmpty || !location.startsWith('/')) {
+      return null;
+    }
+    // Two slashes would make the rest a host.
+    if (location.startsWith('//')) {
+      return null;
+    }
+    final Uri? uri = Uri.tryParse(location);
+    if (uri == null || uri.hasScheme || uri.hasAuthority) {
+      return null;
+    }
+    if (!isPublicBadgePage(uri.path)) {
+      return null;
+    }
+    return uri.path;
   }
 
   /// List of routes that should redirect logged-in users to their home page.

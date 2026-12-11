@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:edubadges/app/themes.dart';
 import 'package:edubadges/core/widgets/delayed_loader.dart';
 import 'package:edubadges/features/login/data/datasources/auto_login_suppression_storage.dart';
+import 'package:edubadges/features/login/data/datasources/login_return_location_storage.dart';
 import 'package:edubadges/features/login/domain/web_auto_login.dart';
 import 'package:edubadges/features/login/presentation/pages/login_page.dart';
 import 'package:edubadges/features/login/presentation/providers/auto_login_providers.dart';
@@ -28,6 +29,20 @@ class _FakeSuppressionStorage implements AutoLoginSuppressionStorage {
 
   @override
   void clear() => stored = null;
+}
+
+class _FakeReturnLocationStorage implements LoginReturnLocationStorage {
+  String? stored = '/public/older';
+  int writes = 0;
+
+  @override
+  String? take() => stored;
+
+  @override
+  void write(String? location) {
+    writes++;
+    stored = location;
+  }
 }
 
 /// Auth whose login either never returns (the browser left for eduID) or
@@ -66,6 +81,7 @@ final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
 void main() {
   late _FakeAuthNotifier auth;
   late _FakeSuppressionStorage storage;
+  late _FakeReturnLocationStorage returnLocation;
 
   Future<void> pumpLoginPage(
     WidgetTester tester, {
@@ -75,6 +91,7 @@ void main() {
     AutoLoginSuppression? suppression,
     Size size = const Size(1280, 1000),
     double textScale = 1,
+    String? returnTo,
   }) async {
     // By default tall enough to show the whole landing page without scrolling.
     tester.view.devicePixelRatio = 1;
@@ -85,6 +102,7 @@ void main() {
 
     auth = _FakeAuthNotifier(loggedIn: loggedIn, loginFails: loginFails);
     storage = _FakeSuppressionStorage(suppression);
+    returnLocation = _FakeReturnLocationStorage();
 
     await tester.pumpWidget(
       ProviderScope(
@@ -92,13 +110,14 @@ void main() {
           authProvider.overrideWith(() => auth),
           autoLoginSupportedProvider.overrideWithValue(web),
           autoLoginSuppressionStorageProvider.overrideWithValue(storage),
+          loginReturnLocationStorageProvider.overrideWithValue(returnLocation),
         ],
         child: MaterialApp(
           theme: AppThemes.lightTheme,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
-          home: const LoginPage(),
+          home: LoginPage(returnTo: returnTo),
         ),
       ),
     );
@@ -125,6 +144,27 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       expect(auth.loginCalls, 1);
       expect(landing, findsNothing);
+    });
+
+    // SURF-692: the browser comes back from eduID without the login page's
+    // query, so the page to return to waits in the tab.
+    testWidgets('stores the page to return to before going to eduID', (
+      tester,
+    ) async {
+      await pumpLoginPage(tester, web: true, returnTo: '/public/abc');
+
+      expect(auth.loginCalls, 1);
+      expect(returnLocation.stored, '/public/abc');
+    });
+
+    testWidgets('clears an older page to return to when there is none', (
+      tester,
+    ) async {
+      await pumpLoginPage(tester, web: true);
+
+      expect(auth.loginCalls, 1);
+      expect(returnLocation.writes, 1);
+      expect(returnLocation.stored, isNull);
     });
 
     testWidgets('shows only a loader while authentication resolves', (

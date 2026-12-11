@@ -17,7 +17,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
-  const LoginPage({super.key});
+  /// The page to open after logging in, such as the public badge a logged-out
+  /// visitor asked for (SURF-692). Null opens the main page.
+  final String? returnTo;
+
+  const LoginPage({super.key, this.returnTo});
 
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
@@ -95,6 +99,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Future<void> _login({bool replaceHistory = false}) async {
     _loginRequested = true;
     ref.read(autoLoginSuppressionProvider.notifier).clear();
+    // On web the browser leaves for eduID and comes back without this page's
+    // query, so the destination waits in the tab (or is cleared when there is
+    // none, so an older one is not used).
+    ref.read(loginReturnLocationStorageProvider).write(widget.returnTo);
     await ref.read(authProvider.notifier).login(replaceHistory: replaceHistory);
   }
 
