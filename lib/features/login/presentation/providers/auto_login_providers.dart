@@ -1,4 +1,5 @@
 import 'package:edubadges/features/login/data/datasources/auto_login_suppression_storage.dart';
+import 'package:edubadges/features/login/data/datasources/login_return_location_storage.dart';
 import 'package:edubadges/features/login/domain/web_auto_login.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 ///
 /// Web only: the mobile app keeps its landing page.
 final autoLoginSupportedProvider = Provider<bool>((ref) => kIsWeb);
+
+/// Whether a logged-out visitor of a public badge page is sent to the login
+/// first, and back to the badge afterwards (SURF-692).
+///
+/// Web only: the mobile app opens shared badge links without asking to log in
+/// (SURF-675).
+final publicBadgesNeedLoginProvider = Provider<bool>((ref) => kIsWeb);
+
+/// Remembers where to go after logging in while the browser is at eduID.
+final loginReturnLocationStorageProvider = Provider<LoginReturnLocationStorage>(
+  (ref) {
+    return LoginReturnLocationStorage();
+  },
+);
 
 final autoLoginSuppressionStorageProvider =
     Provider<AutoLoginSuppressionStorage>((ref) {

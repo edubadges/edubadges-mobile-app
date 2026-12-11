@@ -10,8 +10,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:web/web.dart' as web;
 
-/// Loads [url] already resized by the browser to the device pixels it is
-/// drawn at, so Flutter can draw it 1:1 (SURF-689).
+/// Loads [url] as an image of exactly [boxWidth] x [boxHeight] device pixels,
+/// resized by the browser and placed in the box the way [fit] would, so
+/// Flutter can copy it to the screen 1:1 (SURF-689).
 ///
 /// Flutter's web renderers shrink a large image badly while drawing it: skwasm
 /// samples a 400 px logo shown at 36 px without mipmaps, so outlines break up
@@ -19,8 +20,11 @@ import 'package:web/web.dart' as web;
 /// soft. The browser's own high-quality resize is the one an `<img>` tag gets,
 /// so the image is resized there instead.
 ///
-/// [fit] is `BoxFit.contain`, `BoxFit.cover` or `BoxFit.scaleDown`, the fit
-/// the image is drawn with in a box of [boxWidth] x [boxHeight] device pixels.
+/// [fit] is `BoxFit.contain`, `BoxFit.cover` or `BoxFit.scaleDown`. The image
+/// is centred in the box on whole pixels: space around it is transparent, and
+/// what falls outside the box is cut off. Draw the result with `BoxFit.none`.
+/// Centring in the widget instead would put an image whose width differs from
+/// the box by an odd number of pixels on a half pixel.
 ImageProvider<Object> browserResizedNetworkImage(
   String url, {
   required int boxWidth,
@@ -124,7 +128,7 @@ class BrowserResizedNetworkImage
         await ui.ImmutableBuffer.fromUint8List(bytes),
       );
       if (codec.frameCount > 1) {
-        return _ResizedFramesCodec(codec, _drawnSize);
+        return _BoxedFramesCodec(codec, this);
       }
       codec.dispose();
     }
@@ -133,9 +137,9 @@ class BrowserResizedNetworkImage
     if (resized == null) {
       // A format the browser cannot turn into a bitmap: decode it the way
       // NetworkImage would.
-      return _ResizedFramesCodec(
+      return _BoxedFramesCodec(
         await decode(await ui.ImmutableBuffer.fromUint8List(bytes)),
-        _drawnSize,
+        this,
       );
     }
     return _SingleFrameCodec(await ui_web.createImageFromImageBitmap(resized));
@@ -158,24 +162,53 @@ class BrowserResizedNetworkImage
       original.width,
       original.height,
     );
+    final web.ImageBitmap resized;
     if (size.width == original.width && size.height == original.height) {
-      return original;
+      resized = original;
+    } else {
+      try {
+        resized = await web.window
+            .createImageBitmap(
+              original,
+              web.ImageBitmapOptions(
+                resizeWidth: size.width,
+                resizeHeight: size.height,
+                resizeQuality: 'high',
+                premultiplyAlpha: 'premultiply',
+              ),
+            )
+            .toDart;
+      } finally {
+        original.close();
+      }
     }
+    if (size.width == boxWidth && size.height == boxHeight) {
+      return resized;
+    }
+
+    // Copy the resized image into a bitmap of the box's size.
     try {
-      return await web.window
-          .createImageBitmap(
-            original,
-            web.ImageBitmapOptions(
-              resizeWidth: size.width,
-              resizeHeight: size.height,
-              resizeQuality: 'high',
-              premultiplyAlpha: 'premultiply',
-            ),
-          )
-          .toDart;
+      final web.OffscreenCanvas canvas = web.OffscreenCanvas(
+        boxWidth,
+        boxHeight,
+      );
+      final web.OffscreenCanvasRenderingContext2D context =
+          canvas.getContext('2d')! as web.OffscreenCanvasRenderingContext2D;
+      final ({int left, int top}) offset = _offsetInBox(size);
+      context.drawImage(resized, offset.left, offset.top);
+      return canvas.transferToImageBitmap();
     } finally {
-      original.close();
+      resized.close();
     }
+  }
+
+  ({int left, int top}) _offsetInBox(({int width, int height}) size) {
+    return centeredInBox(
+      width: size.width,
+      height: size.height,
+      boxWidth: boxWidth,
+      boxHeight: boxHeight,
+    );
   }
 
   @override
@@ -225,13 +258,13 @@ class _SingleFrameCodec implements ui.Codec {
   }
 }
 
-/// Resizes every frame of [_codec] to the size it is drawn at, so frames
-/// that the browser could not resize are still drawn 1:1.
-class _ResizedFramesCodec implements ui.Codec {
-  _ResizedFramesCodec(this._codec, this._sizeFor);
+/// Draws every frame of [_codec] into the box of [_provider], so frames that
+/// the browser could not resize are still copied to the screen 1:1.
+class _BoxedFramesCodec implements ui.Codec {
+  _BoxedFramesCodec(this._codec, this._provider);
 
   final ui.Codec _codec;
-  final ({int width, int height}) Function(int width, int height) _sizeFor;
+  final BrowserResizedNetworkImage _provider;
 
   @override
   int get frameCount => _codec.frameCount;
@@ -243,23 +276,34 @@ class _ResizedFramesCodec implements ui.Codec {
   Future<ui.FrameInfo> getNextFrame() async {
     final ui.FrameInfo frame = await _codec.getNextFrame();
     final ui.Image image = frame.image;
-    final ({int width, int height}) size = _sizeFor(image.width, image.height);
-    if (size.width == image.width && size.height == image.height) {
+    final int boxWidth = _provider.boxWidth;
+    final int boxHeight = _provider.boxHeight;
+    final ({int width, int height}) size = _provider._drawnSize(
+      image.width,
+      image.height,
+    );
+    if (size.width == boxWidth &&
+        size.height == boxHeight &&
+        image.width == boxWidth &&
+        image.height == boxHeight) {
       return frame;
     }
+    final ({int left, int top}) offset = _provider._offsetInBox(size);
     final ui.PictureRecorder recorder = ui.PictureRecorder();
     ui.Canvas(recorder).drawImageRect(
       image,
       ui.Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-      ui.Rect.fromLTWH(0, 0, size.width.toDouble(), size.height.toDouble()),
+      ui.Rect.fromLTWH(
+        offset.left.toDouble(),
+        offset.top.toDouble(),
+        size.width.toDouble(),
+        size.height.toDouble(),
+      ),
       ui.Paint()..filterQuality = ui.FilterQuality.medium,
     );
     final ui.Picture picture = recorder.endRecording();
     try {
-      return _Frame(
-        await picture.toImage(size.width, size.height),
-        frame.duration,
-      );
+      return _Frame(await picture.toImage(boxWidth, boxHeight), frame.duration);
     } finally {
       picture.dispose();
       image.dispose();

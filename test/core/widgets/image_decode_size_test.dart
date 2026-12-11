@@ -75,4 +75,18 @@ void main() {
       (width: 72, height: 36),
     );
   });
+
+  test('centres an image in the box on whole pixels', () {
+    expect(
+      centeredInBox(width: 193, height: 200, boxWidth: 200, boxHeight: 200),
+      (left: 3, top: 0),
+    );
+  });
+
+  test('centres an image that is larger than the box', () {
+    expect(centeredInBox(width: 96, height: 48, boxWidth: 48, boxHeight: 48), (
+      left: -24,
+      top: 0,
+    ));
+  });
 }
