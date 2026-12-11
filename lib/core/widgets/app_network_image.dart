@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:edubadges/core/widgets/browser_resized_image.dart';
+import 'package:edubadges/core/widgets/snap_to_device_pixels.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -25,7 +28,9 @@ class AppNetworkImage extends StatelessWidget {
       return null;
     }
     final double devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-    return (logicalSize * devicePixelRatio).round();
+    // At least one pixel: a box under half a pixel wide, as at the start of a
+    // size animation, would otherwise ask for an image without pixels.
+    return math.max(1, (logicalSize * devicePixelRatio).round());
   }
 
   Widget _loadingPlaceholder(BuildContext context, BoxConstraints constraints) {
@@ -137,18 +142,17 @@ class AppNetworkImage extends StatelessWidget {
   Widget _buildImage(BuildContext context, BoxConstraints constraints) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final ImageProvider<Object> image = _imageProvider(context, constraints);
-    return Image(
+    // A browser-resized image already is the box, in device pixels, with [fit]
+    // applied. It is copied to the screen as is: not fitted again, unfiltered,
+    // and on whole pixels (see [SnapToDevicePixels]).
+    final bool browserResized = kIsWeb && image is! NetworkImage;
+    final Widget result = Image(
       image: image,
       width: width,
       height: height,
-      fit: fit,
+      fit: browserResized ? BoxFit.none : fit,
       semanticLabel: semanticLabel,
-      // A browser-resized image already has the device pixels it is drawn at.
-      // Drawing it unfiltered copies it 1:1, also when the box sits between
-      // pixels, where filtering would smear every edge over two pixels.
-      filterQuality: kIsWeb && image is! NetworkImage
-          ? FilterQuality.none
-          : FilterQuality.medium,
+      filterQuality: browserResized ? FilterQuality.none : FilterQuality.medium,
       gaplessPlayback: true,
       loadingBuilder:
           (
@@ -177,6 +181,13 @@ class AppNetworkImage extends StatelessWidget {
               ),
             );
           },
+    );
+    if (!browserResized) {
+      return result;
+    }
+    return SnapToDevicePixels(
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      child: result,
     );
   }
 }

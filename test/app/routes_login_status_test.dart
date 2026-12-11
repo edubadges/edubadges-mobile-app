@@ -184,6 +184,47 @@ void main() {
     expect(router.state.uri.path, RoutePath.generalTerms);
   });
 
+  // SURF-692: a logged-out web visitor of a public badge is sent to the login
+  // with the badge as returnTo, and lands on the badge afterwards.
+  group('returnTo', () {
+    const badgePage = '/public/YXY5sex4Qtew6RJyPXCuXw';
+    final loginWithReturnTo = RoutePath.loginLocation(returnTo: badgePage);
+
+    testWidgets('opens the badge once the status says the user may go on', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      router.go(loginWithReturnTo);
+      await tester.pump();
+
+      remote.responses.single.complete(
+        parseUserAuthStatus({'terms_agreed': true}),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(router.state.uri.path, badgePage);
+    });
+
+    testWidgets('keeps the badge on the terms route', (tester) async {
+      await pumpApp(tester);
+      router.go(loginWithReturnTo);
+      await tester.pump();
+
+      remote.responses.single.complete(_termsRequired);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(router.state.uri.path, RoutePath.generalTerms);
+      expect(
+        router.state.uri.queryParameters[RoutePath.returnToParameter],
+        badgePage,
+      );
+    });
+  });
+
   test('does not ask for the login status while logged out', () async {
     final remote = _FakeLoginRemote();
     final container = ProviderContainer(
